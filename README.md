@@ -1,141 +1,157 @@
-<!--
-  MCS 3950 project repository — template
-  ======================================
-  Replace everything in <angle brackets>. Delete these HTML comments as you go.
-  Fill the top three sections in on day one; they take five minutes and they
-  are what the instructor reads first.
--->
-
 # Charlottetown Urban Growth, 1935–2020: Mapping Farmland Lost to Development
 
-**Team:** Jozef Danielewicz, Matthew Magnan, Uyiosa Erhunmwunse
-**Project option:** 4 — Charlottetown Urban Growth
-**Research question:** Between 1935 and 2020, how many hectares of agricultural land in Charlottetown and Cornwall were converted to urban use, and which time interval had the highest annual rate of conversion?
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/UPEI-CS/upei-mcs3950-f2026-computer-vision-group-project-group-4/blob/main/src/analysis.ipynb)
 
+**Team:** Jozef Danielewicz, Matthew Magnan, Uyiosa Erhunmwunse
+**Course:** MCS 3950 — Computer Vision, Fall 2026
+**Project option:** 4 — Charlottetown Urban Growth
+
+**Research question:** Between 1935 and 2020, how many hectares of agricultural land in Charlottetown and Cornwall were converted to built-up use, which period saw the fastest conversion, and did the towns grow outward from their edges or in jumps?
 
 ---
 
 ## Status
 
-<!-- Keep this current. Two lines. It is the first thing anyone reads. -->
-<Where the project is right now, and what you are working on next.>
-
-Core analysis completed. All five aerial mosaics (1935, 1958, 1968, 2000 and 2020) have been cleaned and assessed. Ground-truth labels were collected, a three-class convolutional neural network (CNN) was trained and tested, land-use maps were generated, and agricultural-to-urban conversion was calculated. A classical random forest baseline and independent checks against held-out manual labels were also completed. The CNN reached 87% accuracy (macro F1 0.82) on 659 held-out tiles, compared with 86% (macro F1 0.77) for the random forest. The fastest estimated agricultural-to-urban conversion occurred in 1968–2000: 936 ha, or 29.2 ha/year. The 1958 map has a known urban overprediction issue and is treated as supplementary.
-
-Last updated: 2026-11-23
+The analysis is complete for Charlottetown and Cornwall. We are now writing the final report, which is due December 16.
 
 ---
 
-## How to run this
+## Summary
 
-> This section is graded. A reader who has never seen your project should be
-> able to reproduce your figures from it.
->
-> *The pipeline is implemented in src/analysis.ipynb and is designed to run from top to bottom in Google Colab. Intermediate results are cached; set REDO to include "clean", "tiles", "train" or "maps" to rerun a stage.*
+We cut each year's aerial photo into 64 m × 64 m tiles and labelled a sample of them by hand as **built-up**, **agriculture** or **vegetated**. We trained a small convolutional neural network (CNN) on those labels, then slid it across every photo to map the whole area. Comparing the maps from one year to the next shows which land changed. Random test points that the model never trained on show how far each number can be trusted, and we use them to correct the mapped areas for model error.
+
+**Built-up** covers anything built: houses, yards, commercial and industrial land, streets, roads, parking, farmyards and barns. In the code and the label files this class is called `urban`.
+
+---
+
+## Key results (Charlottetown)
+
+| Measure | Result |
+|---|---|
+| CNN test accuracy / macro F1 | **83% / 0.79** (665 held-out tiles) |
+| Random forest baseline accuracy / macro F1 | 85% / 0.78 (same tiles) |
+| Built-up share of land, 1935 → 2020 | **23% → 66%** (map); 22% → 70% (test labels) |
+| Farmland converted to built-up, 1935–2020 | **1,532 ± 213 ha** (about 18 ha/year) |
+| Fastest of the main periods | **1968–2000: 781 ± 200 ha, 24.4 ± 6.2 ha/year** |
+| 1935–1968 | 561 ± 191 ha, 17.0 ± 5.8 ha/year |
+| 2000–2020 | 309 ± 142 ha, 15.4 ± 7.1 ha/year |
+| Growth pattern | Mostly at the town's edge. Leap-frog growth (more than 300 m from existing town) fell from 6.9% of new built-up land in 1935–1968 to 0.4% in 2000–2020 |
+
+Conversion figures are **error-adjusted** with the test points (Olofsson et al., 2014), with 95% ranges. These are the figures we report. Raw map figures are also in the output tables.
+
+**Reading these numbers:**
+- **1958 is a side result.** The 1958 photo covers less land and has handwriting on it. Its map calls 42% of the land built-up, while the test labels give 26%. The main periods therefore skip 1958 (1935–1968 is one period).
+- **Accuracy is lower on the older photos:** 75% for 1935, compared with 86–92% for 1968 onward.
+- **Vegetated is the weakest class** (F1 0.65), because there are few examples of it.
+- **The model's confidence is a useful guide.** Tiles where it is over 95% confident are correct 97% of the time. Tiles where it is under 60% confident are correct 48% of the time.
+- Areas are model estimates on a 32 m grid (0.1 ha cells). They are not surveyed property boundaries.
+
+Cornwall is mapped with the Charlottetown model unchanged, so it also tests how well the method works on a town the model has never seen. Its tables and figures are saved to Drive and to `results_bundle.zip`.
+
+---
+
+## How to run it
+
+The whole pipeline is one notebook, `src/analysis.ipynb`, built to run top to bottom in Google Colab.
 
 ### What you need
 
-- Google Colab with Google Drive mounted and access to the shared aerial imagery; local execution requires adapting the Colab/Drive paths.
-- Python packages: numpy, pandas, matplotlib, Pillow, opencv-python, torch, scikit-learn, scipy, scikit-image.
-- The course provided tilekit.py helper, which the notebook downloads if it is missing (requires access to the course source URL).
-- Sufficient RAM and storage for large mosaics, tile arrays, trained models and full-image predictions. GPU acceleration is helpful for CNN training, but the notebook can use CPU.
--The five exported labels_*.json files for reproducing the trained models and evaluation without relabelling.
+- A Google account with access to the course's shared imagery folders on Google Drive
+- Google Colab, ideally with a **T4 GPU** (on a CPU, the mapping step is several times slower)
+- The five ground-truth label files, `labels_*.json`, in `src/` (already committed)
 
-```bash
-```
+Colab already has every package the notebook uses: numpy, pandas, matplotlib, Pillow, opencv-python, torch, scikit-learn, scipy and scikit-image. The notebook downloads the course helper `tilekit.py` if it is missing.
 
-### What data it expects
+### Steps
 
-Five PNG files, one per year, in a single folder. The pixel-to-metre scale is being calibrated from known landmark distances and should not yet be assumed to be exactly 1 m/pixel:
+1. Open `src/analysis.ipynb` in Colab (use the badge at the top of this page).
+2. **Runtime → Change runtime type → T4 GPU.**
+3. **Runtime → Run all**, and allow Google Drive access when asked.
 
-urban_growth/shared_both_groups/charlottetown/
-  1935.png
-  1958.png
-  1968.png
-  2000.png
-  2020.png   
-The notebook defaults to:
-  BASE    = "/content/drive/MyDrive/urban_growth/shared_both_groups/charlottetown/"
-  CLEAN   = "/content/drive/MyDrive/cv_team/03_clean"
-  RESULTS = "/content/drive/MyDrive/cv_team/04_results"
-  YEARS   = [1935, 1958, 1968, 2000, 2020]
-  PIXEL_M = 1.0
-  REDO    = []
+The notebook runs every step for Charlottetown and shows its tables and figures as it goes. Next, it repeats every step for Cornwall, printing one line per step. Finally, it zips both sites' results into `results_bundle.zip` and downloads the file.
 
-PIXEL_M = 1.0 follows the image set's info.txt as described in the notebook. The optional independent three-landmark check is coded but has not been completed (MEASURED_M values remain None).The 2020 image is colour; all years are converted to grayscale for the classifier. The original aerial imagery is not committed to this repository
+Every slow step saves its output to Drive and is skipped on the next run. Rerunning is fast and overwrites the same files instead of making copies.
 
+### Input data
+
+The notebook expects one PNG per year (`1935.png`, `1958.png`, `1968.png`, `2000.png`, `2020.png`) in each site's shared folder:
 
 ```
+/content/drive/MyDrive/urban_growth/shared_both_groups/charlottetown/
+/content/drive/MyDrive/urban_growth/group2_cornwall/cornwall/
+```
 
-**The imagery is not in this repository** — see [Data](#data) below.
+Both image sets are 1 m per pixel, as stated in their `info.txt`. The 2020 photo is in colour, but every year is converted to greyscale so all years are treated alike.
 
-### The pipeline, end to end
+To run outside Colab, change the `PHOTOS`, `CLEAN` and `RESULTS` paths in the settings cell (Part 0).
 
-1. **Load and clean the imagery** — read all five mosaics, convert to grayscale, remove selected handwritten marks from 1958 by inpainting, apply flat-field correction and a global contrast stretch. Save arrays, usable masks and previews under CLEAN.
-2. **Build common masks** — derive the water mask from the 1968 reference and calculate usable-image masks and the common land footprint across all years.
-3. **Check year to year alignment** — use tiled phase correlation on edge maps relative to 1968 to assess residual displacement; no additional image registration transform is applied.
-4. **Set pixel size** — use the stated 1 m/pixel scale for area calculations. The optional landmark-distance cross-check remains unfilled.
-5. **Generate ground truth sample points** — use 400 reproducible spatial locations: 150 random test points and 250 texture-stratified training points, shared across years where photographs are available.
-6. **Label ground truth** — cut 64 m × 64 m image tiles, use the tilekit.py browser labeller and import the five year-specific JSON exports. Labels are urban, agriculture, vegetated and skip; skipped or missing labels are excluded.
-7. *Prepare and train the CNN* split tiles by point ID to avoid using the same location in different years across train/validation; keep test locations held out. Train a four-block PyTorch CNN using class-weighted loss and rotation/flip augmentation; save dataset_tiles.npz and cnn_tiles.pt under RESULTS.
-8. *Evaluate classification* calculate overall, class-wise and year-wise performance on held-out tiles and compare against a random forest using tone, edge and texture features.
-9. *Generate maps* — run sliding-window CNN predictions on usable land using 64 m tiles and a 32 m stride; save maps and visualizations for each year.
-10. *Measure and validate change* — calculate mapped land use areas, agriculture to urban transitions and annual rates; compare results against independent random test point labels and investigate growth patterns and classification limitations.
+### Common situations
 
-The notebook can generate labelling pages via DOWNLOAD_YEAR and import exported labels. On a fresh run, ensure the five supplied JSON label files are available where the notebook expects them.
+| Situation | What to do |
+|---|---|
+| Colab disconnected | Run all again. Finished steps are skipped. |
+| New or corrected labels | Commit the `labels_*.json` file to `src/` and Run all. The model, maps, tables and figures update themselves. |
+| A year's labels are missing | The run stops at Part 3. Label that year (see the notebook), commit the file, and Run all. |
+| Force a step to run again | Add `"clean"`, `"tiles"`, `"train"` or `"maps"` to `REDO`, run, then empty `REDO`. If you redo `"clean"`, also add `"tiles"` and `"train"`. |
+| Old files left on Drive | The tidy-up cell lists them. Set `DELETE_OLD = True` to remove them. |
 
-Ground-truth records: 1935: 384; 1958: 277; 1968: 385; 2000: 385; 2020: 385. The resulting dataset contains 1,784 usable labelled tiles, with 32 skipped records and one unlabelled tile excluded.
+---
 
-## Key Results
+## Pipeline
 
-| Measure | Result |
-|---------|--------|
-| CNN held-out accuracy / macro F1 | **87% / 0.82** (659 tiles) |
-| Random forest held-out accuracy / macro F1 | **86% / 0.77** (same tiles) |
-| Urban share of mapped land (1935 → 2020) | **12.3% → 66.3%** |
-| Fastest agriculture → urban conversion | **1968–2000: 936 ha (29.2 ha/year)** |
-| 1935–1968 conversion | **679 ha (20.6 ha/year)** |
-| 2000–2020 conversion | **424 ha (21.2 ha/year)** |
-| Direct 1935–2020 agriculture → urban comparison | **1,821 ha** |
+| Part | What it does |
+|---|---|
+| **1 · Photos** | Blacks out water using the 1968 coastline in every year, paints over the pen marks on Charlottetown 1958, and evens out brightness (flat-field correction and one contrast stretch per year) |
+| **2 · Sample points** | Draws a fixed set of points once and saves them to `points.csv`. Charlottetown has 400 (150 random test points, plus 250 training points spread across smooth, medium and busy areas). Cornwall has 100 random test points. |
+| **3 · Labelling** | Cuts a 64 m tile at each point in each year and builds browser labelling pages with `tilekit.py`. Classes: built-up, agriculture, vegetated, or skip. |
+| **4 · Model** | Trains a four-block CNN on Charlottetown, with class-weighted loss and rotation/flip augmentation. All years of a point stay on the same side of the train/validation split. Also compares it with a random forest using 34 tone, edge and texture features. |
+| **5 · Maps and change** | Slides the CNN over each photo (64 m window, 32 m step) and calculates area per class, farmland converted to built-up in each period, and edge versus leap-frog growth |
+| **6 · Trust checks** | Compares the maps with the test labels, gives error-adjusted areas with 95% ranges, checks whether confidence tracks accuracy, and looks at what went wrong with the 1958 map |
+| **7 · Poster figures** | Saves every poster figure as a PNG in `figures/` |
 
+---
 
+## Outputs
 
-The direct 1935–2020 figure is not the sum of intermediate-interval conversions. The 1958 map overestimates urban share (27.7% mapped versus about 14.9% in the independent test labels), so comparisons involving 1958 should be treated cautiously. The 2020 map may undercount urban land (66.3% mapped versus about 74.6% in test labels). Area values are model estimates at 32 m map-cell spacing, not surveyed parcel boundaries.
+All outputs are written to Google Drive. Charlottetown uses the folders below; Cornwall uses the same folders with `_cornwall` added to the name.
 
+| Folder | Contents |
+|---|---|
+| `cv_team/03_clean/` | Cleaned photos, water mask, sample points, tiles, labelling pages |
+| `cv_team/04_results/` | Trained model (Charlottetown only), maps, every table as CSV |
+| `cv_team/04_results/figures/` | Poster figures |
 
-### Which script produces which figure
-
-<!-- Fill this in as you write the report, not the night before. -->
-
-| Figure / table or output | Produced by | Notes |
-|---|---|---|
-| `maps_cnn.png`, `maps_cnn.npz` | `src/analysis.ipynb` | Classified land-use maps for all five years |
-| `area_by_year.csv` | `src/analysis.ipynb` | Urban, agriculture and vegetated area by year |
-| `conversion_by_interval.csv` | `src/analysis.ipynb` | Agricultural-to-urban conversion and annual rates |
-| `cnn_test_predictions.csv`, `cnn_confusion.csv`, `cnn_accuracy_by_year.csv` | `src/analysis.ipynb` | Held-out CNN evaluation |
-| `growth_pattern.csv`, `growth_pattern.png` | `src/analysis.ipynb` | Contiguous versus leap-frog urban growth |
-| `rf_test_predictions.csv`, `classical_vs_cnn.csv`, `rf_feature_groups.csv` | `src/analysis.ipynb` | Random forest baseline and comparison |
-| `dataset_tiles.npz`, `cnn_tiles.pt` | `src/analysis.ipynb` | Prepared dataset and trained CNN |
+| Output | What it is |
+|---|---|
+| `maps_cnn.npz`, `maps_cnn.png` | Land-use maps for all five years |
+| `area_by_year.csv` | Area of each class by year |
+| `conversion_by_interval.csv` | Farmland converted to built-up, and the yearly rate, for each period |
+| `growth_pattern.csv`, `growth_pattern.png` | Edge versus leap-frog growth |
+| `cnn_test_predictions.csv`, `cnn_confusion.csv`, `cnn_accuracy_by_year.csv` | CNN test results |
+| `rf_test_predictions.csv`, `classical_vs_cnn.csv`, `rf_feature_groups.csv` | Random forest baseline and comparison |
+| `dataset_tiles.npz`, `cnn_tiles.pt` | Labelled tile dataset and trained CNN |
 
 ---
 
 ## Repository layout
 
 ```
-The notebook is in `src/analysis.ipynb`. Its configured Google Drive output directories are `CLEAN` (preprocessed imagery, masks, tiles and labels) and `RESULTS` (datasets, model, maps, figures and tables). The five `labels_*.json` files contain exported manual labels. Large aerial mosaics and intermediate arrays should remain outside Git. Confirm the repository's actual directory names and tracked files before final submission; do not assume every generated result has been committed.
+.
+├── README.md
+└── src/
+    ├── analysis.ipynb      # the full pipeline
+    └── labels_*.json       # hand labels exported from the labelling pages
+```
 
 ---
 
 ## Data
 
-The aerial imagery is **not committed to this repository** — it is large and its
-redistribution is restricted. Commit code, configuration, and small result
-artefacts only.
+The aerial imagery is **not in this repository**. The files are large, and redistribution is restricted.
 
-- **Source:** Shared course imagery for Charlottetown and Cornwall (five mosaics: 1935, 1958, 1968, 2000 and 2020); the notebook references the image set's `info.txt` for the 1 m/pixel scale.
-- **To obtain it:** Use the shared course Google Drive folder or ask the team for access; the repository does not include the original mosaics.
-- **Preprocessing already applied:** Grayscale conversion, targeted 1958 handwriting inpainting, flat-field correction, global contrast stretch, usable-photo masks, 1968-based water mask and common land footprint. Alignment was assessed but no further registration transform applied.
-- **Ground-truth labels:** Five exported year-specific JSON files (`labels_1935_land.json`, `labels_1958_labels.json`, `labels_1968_labels.json`, `labels_2000_labels.json`, `labels_2020_labels.json`).
+- **Source:** shared course imagery for Charlottetown and Cornwall (1935, 1958, 1968, 2000 and 2020 mosaics)
+- **Access:** through the course's shared Google Drive folders, or ask the team
+- **Labels:** about 1,800 usable labelled Charlottetown tiles in the five `labels_*.json` files in `src/`. Skipped tiles are left out.
 
 ---
 
@@ -155,32 +171,16 @@ artefacts only.
 
 ## How this repository is graded
 
-<!-- Leave this section in place. It is here so nobody can say they didn't know. -->
-
-The repository is worth **10% of the project mark** and is graded on *how the
-work developed*, not only on what it ends up containing. A repository whose
-entire history is one commit made the night before the deadline scores poorly
-no matter how good the final code is.
+The repository is worth **10% of the project mark** and is graded on *how the work developed*, not only on what it ends up containing.
 
 | Expectation | What it means |
 |---|---|
 | Sustained activity | Commits spread across the project period, not bunched at the end |
-| Meaningful commit messages | `fix registration drift on 1958 tiles` — not `update`, `stuff`, `asdf` |
-| Visible iteration | Things tried, failed, changed. Dead ends are expected — delete them in a later commit rather than hiding that they happened |
+| Meaningful commit messages | `fix registration drift on 1958 tiles`, not `update`, `stuff` or `asdf` |
+| Visible iteration | Things tried, failed and changed. Dead ends are expected: delete them in a later commit rather than hiding that they happened |
 | All members contributing | Every member has commits under their own identity |
 | Working state at milestones | It runs at the progress report checkpoint, or the README says plainly what does not |
-| Reproducibility | The "How to run this" section above, filled in properly |
-
-**Before your first commit:** set your Git identity, or your work will be
-credited to somebody else.
-
-```bash
-git config user.name  "Your Name"
-git config user.email "your@email.com"
-```
-
-If you pair-program, say so in the commit message (`co-authored with ...`) so
-the history reflects what actually happened.
+| Reproducibility | The "How to run it" section above, filled in properly |
 
 ---
 
@@ -188,7 +188,11 @@ the history reflects what actually happened.
 
 | Tool | Used for | Where it shows up |
 |---|---|---|
-| Claude (Anthropic) | Planning next steps, writing most of the analysis code, debugging, and suggesting how to read our results | `src/analysis.ipynb` |
-| ChatGPT | Updating the README against the notebook | `README.md` |
+| Claude (Anthropic) | Planning next steps, writing most of the analysis code, debugging, suggesting how to read our results, and rewriting this README | `src/analysis.ipynb`, `README.md` |
+| ChatGPT | An earlier update of the README against the notebook | `README.md` |
 
 **Our own work:** all ground-truth labelling (about 2,300 tiles, including a full relabelling session together), running and checking the pipeline in Colab, and the key decisions: the class definitions, counting roads and barns as built-up, dropping 1958 from the headline results, and adding Cornwall. We checked AI-written code against our labels and by eye, and revised all text before using it.
+
+## Reference
+
+Olofsson, P., Foody, G. M., Herold, M., Stehman, S. V., Woodcock, C. E., & Wulder, M. A. (2014). Good practices for estimating area and assessing accuracy of land change. *Remote Sensing of Environment*, 148, 42–57.
